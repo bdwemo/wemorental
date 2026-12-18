@@ -165,7 +165,7 @@ function applyQuickDiscount(ratio) {
 
 function updateAgencyParam(key, val) {
   const n = Number(val);
-  if (!isNaN(n)) { 0 = Math.max(0, Math.min(100, n)); markDirty(); renderAll(); }
+  if (!isNaN(n)) { markDirty(); renderAll(); }
 }
 
 function updateItemField(idx, field, val) {
@@ -202,7 +202,7 @@ function lockV1AndEnterV2() {
   const calc = calculateTotals();
   ctx.state.v1Snapshot = {
     totalListPrice: calc.totalListPrice, totalIntCost: calc.totalIntCost, totalExtCost: calc.totalExtCost,
-    projectPrice: calc.projectPrice, wemoInv: Math.round(calc.wemoInv), wemoGp: Math.round(calc.wemoGp),
+    projectPrice: calc.projectPrice, wemoInv: Math.round(calc.projectPrice), wemoGp: Math.round(calc.wemoGp),
     wemoMargin: Number(calc.wemoMargin.toFixed(1)), takenAt: new Date().toISOString(),
   };
   ctx.state.stage = 'v2';
@@ -679,13 +679,7 @@ function syncCatalogTableInPlace(calc) {
   renderCatalogTableFooter(calc);
 }
 
-function renderAgencyBreakdown(calc) {
-  const extEl = document.getElementById('agency-ext-table'), intEl = document.getElementById('agency-int-table');
-  if (!extEl || !intEl) return;
-  const row = (l, v, b = false, c = 'text-slate-900') => `<div class="flex items-center justify-between py-2 border-b border-slate-100 text-xs ${b ? 'font-bold' : ''}"><span class="${c}">${l}</span><span class="${c} tabular-nums">${v}</span></div>`;
-  extEl.innerHTML = [row('標準牌價總價值', `$${fmt(calc.totalListPrice)}`), row('專案折扣價（未稅）', `$${fmt(calc.projectPrice)}`, true), row(`代理商退傭 (${ctx.state.agencyParams.commRate}%)`, `-$${fmt(calc.comm)}`), row(`代理商現折 (${ctx.state.agencyParams.cashRate}%)`, `-$${fmt(calc.cashDisc)}`), row('對外媒體製作費（未稅）', `-$${fmt(calc.totalExtCost)}`), row('對外專案總毛利', `$${fmt(calc.extGp)}`, true), row(`LINE GO 分潤 (${ctx.state.agencyParams.lgShareRate}%)`, `$${fmt(calc.lgShare)}`), row(`WeMo 分潤 (${(calc.sWemo * 100).toFixed(0)}%)`, `$${fmt(calc.wemoShare)}`, true, 'text-emerald-700')].join('');
-  intEl.innerHTML = [row('WeMo 收取對外製作費（未稅）', `$${fmt(calc.totalExtCost)}`), row('WeMo 應得分潤（未稅）', `$${fmt(calc.wemoShare)}`), row('WeMo 實際開發票金額（未稅）', `$${fmt(calc.wemoInv)}`, true, 'text-indigo-900'), row('WeMo 內部實際總成本（未稅）', `-$${fmt(calc.totalIntCost)}`), row('WeMo 實賺淨毛利', `$${fmt(calc.wemoGp)}`, true, 'text-emerald-700'), row('WeMo 開票毛利率', `${fmtDec(calc.wemoMargin, 1)}%`, true, 'text-emerald-700')].join('');
-}
+function renderAgencyBreakdown() {}
 
 function renderExternalDocument(calc) {
   const docEl = document.getElementById('external-document'); if (!docEl) return;

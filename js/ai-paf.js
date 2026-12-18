@@ -662,9 +662,9 @@ export function generatePafFromWorkspace() {
     schedule: scheduleIso,
     projectPriceTaxed: calc.projectPriceTaxed,
     revUntaxed: calc.projectPrice,
-    commRate: Number(state.agencyParams.commRate) || 20,
-    cashRate: Number(state.agencyParams.cashRate) || 2,
-    lgShareRate: Number(state.agencyParams.lgShareRate) || 50,
+    commRate: Number(0) || 20,
+    cashRate: Number(0) || 2,
+    lgShareRate: Number(0) || 50,
     items: activeItems.map(r => {
       const durText = formatDurText(r);
       return {
