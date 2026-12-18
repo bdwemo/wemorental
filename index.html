@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WeMo 企業租車報價協作平台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+      }
+      #view-external {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      #external-document {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+      }
+      .print-break-inside-avoid {
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- MODAL: TEAM PASSCODE LOCK -->
+  <div id="modal-passcode-lock"
+    class="fixed inset-0 bg-slate-900/85 backdrop-blur-md z-[200] hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-6 space-y-5 text-center">
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center font-bold text-2xl mx-auto shadow-md">
+        🔒
+      </div>
+      <div>
+        <h2 class="text-lg font-bold text-slate-900">WeMo 企業租車報價協作平台</h2>
+        <p class="text-xs text-slate-500 mt-1">本平台包含內部成本與毛利資料，請輸入團隊通關密碼以進入。</p>
+      </div>
+      <form onsubmit="event.preventDefault(); submitTeamPasscode();" class="space-y-3 text-left">
+        <div>
+          <input id="input-team-passcode" type="password" autocomplete="current-password" placeholder="請輸入團隊通關密碼..."
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none text-center tracking-widest font-semibold" />
+        </div>
+        <div id="passcode-error-msg" class="hidden text-xs font-semibold text-rose-600 text-center">密碼錯誤，請重新輸入</div>
+        <button id="btn-submit-passcode" type="submit"
+          class="w-full py-2.5 text-sm font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">
+          🔓 解鎖進入平台
+        </button>
+      </form>
+      <p class="text-[11px] text-slate-400">驗證成功後本裝置將自動記住，免重複輸入。</p>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 pointer-events-none no-print"></div>
+
+  <!-- Top Navigation & Brand Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+          W
+        </div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="header-project-title" class="text-base sm:text-lg font-bold text-slate-900 leading-tight truncate">
+              新企業租車專案
+            </h1>
+            <span id="header-stage-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">V1 初估</span>
+            <span id="header-status-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">初估討論中</span>
+            <span id="header-save-indicator" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>尚未建立存檔
+            </span>
+          </div>
+          <div class="mt-0.5">
+            <button onclick="openCloudSyncModal()" id="header-sync-mode" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition cursor-pointer" title="點擊設定 Google 試算表雲端同步">
+              ☁️ 尚未連線雲端
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Right Action Buttons -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button onclick="openProjectLibrary()" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition flex items-center gap-1.5">
+          <span>📁 專案庫</span>
+          <span id="project-count-badge" class="px-1.5 py-0.2 rounded-full bg-indigo-600 text-white text-[10px]">0</span>
+        </button>
+        <button onclick="saveCurrentProject(false)" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">
+          💾 儲存專案
+        </button>
+        <button onclick="saveCurrentProject(true)" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 transition">
+          另存新檔
+        </button>
+        <button onclick="requestNewProject()" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 transition">
+          ＋ 新專案
+        </button>
+        <button onclick="openPafModal()" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-violet-600 text-white hover:bg-violet-700 shadow-sm transition">
+          📄 租車單生成 PAF
+        </button>
+        <button onclick="openSummaryModal()" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 transition">
+          📝 摘要文案
+        </button>
+        <button onclick="openSettingsModal()" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 transition">
+          ⚙️ 參數設定
+        </button>
+        <button onclick="openUpdateGuideModal()" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 transition">
+          📖 更新說明
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Container -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+
+    <!-- Project Metadata, Mode Toggle & Stage Control Bar -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4 no-print">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+        <!-- Business Mode Toggle -->
+        <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <button id="btn-mode-direct" onclick="setMode('short')" class="px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-white text-emerald-700 shadow-sm transition">
+            🎪 活動短租 (以日計價)
+          </button>
+          <button id="btn-mode-agency" onclick="setMode('long')" class="px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">
+            🏢 企業長租 (以月計價)
+          </button>
+        </div>
+
+        <!-- Stage 1 / Stage 2 Workflow Controls -->
+        <div id="stage-v1-controls" class="flex flex-wrap items-center gap-2">
+          <button onclick="lockV1AndEnterV2()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition">
+            🔒 鎖定 V1 初估並進入階段 2（輸入委外成本）→
+          </button>
+        </div>
+        <div id="stage-v2-controls" class="hidden flex-wrap items-center gap-2">
+          <button onclick="returnToV1()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300 transition">
+            ← 返回階段 1 查看 V1 初估
+          </button>
+        </div>
+      </div>
+
+      <!-- Metadata Form Fields -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
+        <div class="lg:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">專案名稱</label>
+          <input id="meta-project" type="text" placeholder="例如：租車_臺北馬拉松活動工作車"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500"
+            oninput="updateMeta('projectName', this.value)" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">客戶 / 代理商</label>
+          <input id="meta-client" type="text" placeholder="客戶名稱"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-emerald-500"
+            oninput="updateMeta('clientName', this.value)" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">專案進度狀態</label>
+          <select id="meta-status" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-medium outline-none focus:ring-2 focus:ring-emerald-500"
+            onchange="updateMeta('status', this.value)">
+            <option value="初估討論中">初估討論中</option>
+            <option value="待委外報價">待委外報價</option>
+            <option value="已報價給客戶">已報價給客戶</option>
+            <option value="已成交/簽約">已成交/簽約</option>
+            <option value="結案/歸檔">結案/歸檔</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">租期開始</label>
+          <input id="meta-start" type="date"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-emerald-500"
+            onchange="updateMeta('startDate', this.value)" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">租期結束</label>
+          <input id="meta-end" type="date"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-emerald-500"
+            onchange="updateMeta('endDate', this.value)" />
+        </div>
+        <div class="sm:col-span-1 lg:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">取還車地點 / 點交方式</label>
+          <input id="meta-pickup" type="text" placeholder="例如：台北市政府前廣場點交"
+            class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-emerald-500"
+            oninput="updateMeta('pickupLocation', this.value)" />
+        </div>
+        <div class="sm:col-span-1 lg:col-span-1">
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">每台押金 (NT$)</label>
+          <input id="meta-deposit-per-bike" type="number" min="0" step="500" value="2000"
+            class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-right font-bold outline-none focus:ring-2 focus:ring-emerald-500 tabular-nums"
+            oninput="updateMeta('depositPerBike', Math.max(0, Number(this.value) || 0)); renderAll();" />
+        </div>
+        <div class="sm:col-span-2 lg:col-span-3">
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">專案備註（選填）</label>
+          <input id="meta-notes" type="text" placeholder="可記錄換電需求、備用車或議價備註..."
+            class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-emerald-500"
+            oninput="updateMeta('notes', this.value)" />
+        </div>
+      </div>
+
+      <!-- Local Uploaded Files Quick-View Bar (No Cloud / No OAuth) -->
+      <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <span class="text-[11px] font-semibold text-slate-500 shrink-0">📎 本案已上傳檔案：</span>
+          <div id="project-attachments-bar" class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] text-slate-400">尚無上傳檔案（於委刊單、階段 2 報價單上傳，或點右側新增後，點檔名即可檢視）</span>
+          </div>
+        </div>
+        <label class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-600 border border-slate-200 font-semibold text-[11px] cursor-pointer transition shrink-0">
+          ＋ 上傳檢視檔
+          <input type="file" accept="image/*,.pdf" multiple class="hidden" onchange="handleQuickAttachmentUpload(event)" />
+        </label>
+      </div>
+    </section>
+
+    <!-- Primary Workspace Tabs -->
+    <div class="border-b border-slate-200 flex items-center justify-between flex-wrap gap-2 no-print">
+      <nav class="flex items-center gap-1 -mb-px">
+        <button id="tab-internal" onclick="setActiveTab('internal')" class="px-4 sm:px-5 py-3 text-sm font-semibold border-b-2 border-emerald-600 text-emerald-700 bg-white rounded-t-lg">
+          📊 內部報價與毛利試算
+        </button>
+        <button id="tab-external" onclick="setActiveTab('external')" class="px-4 sm:px-5 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 rounded-t-lg">
+          📄 對外報價單 / 委刊單附件
+        </button>
+      </nav>
+      <div class="flex items-center gap-2 pb-1">
+        <button onclick="loadDirectExample(false, false)" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">
+          範例：活動短租 (馬拉松)
+        </button>
+        <button onclick="loadAgencyExample(false, false)" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">
+          範例：企業長租 (商用車隊)
+        </button>
+      </div>
+    </div>
+
+    <!-- VIEW 1: INTERNAL CALCULATION WORKSPACE -->
+    <div id="view-internal" class="space-y-6 no-print">
+      <div id="alert-area" class="space-y-2"></div>
+      <section id="kpi-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></section>
+
+      <!-- Stage 2 (V1 vs V2) Comparison & Strategy Panel -->
+      <section id="v2-comparison-panel" class="hidden bg-blue-50/70 rounded-2xl border border-blue-200 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm font-bold text-blue-900">
+                🔄 階段 2：分批登錄委外實際報價與 V1 初估差異對照
+              </h3>
+              <span id="v2-final-status-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                ⏳ 報價蒐集中（可分批上傳）
+              </span>
+            </div>
+            <p id="v2-panel-desc" class="text-xs text-blue-700 mt-0.5">
+              支援不同廠商分次上傳「僅有總價」之報價單／發票（預設直接以含稅總額計入並自動除以版位數量換算單價），全部到齊後再鎖定最終版本。
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-v2-ai-upload" onclick="openAiQuoteModal()" class="px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white hover:from-indigo-700 hover:to-blue-700 shadow-sm transition flex items-center gap-1.5">
+              <span>🤖 AI 分批上傳報價單</span>
+            </button>
+            <button id="btn-v2-manual-add" onclick="openManualVendorQuoteModal()" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 border border-indigo-200 shadow-sm transition">
+              ＋ 手動登錄廠商總價
+            </button>
+            <button id="btn-v2-reset-overrides" onclick="clearV2Overrides()" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-white text-blue-700 hover:bg-blue-100 border border-blue-200 transition">
+              ↺ 清空並還原 V1 初估
+            </button>
+            <button id="btn-v2-finalize" onclick="finalizeV2Version()" class="px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">
+              ✅ 確認報價皆已提交・鎖定最終版本
+            </button>
+            <button id="btn-v2-unlock" onclick="unlockV2Version()" class="hidden px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300 transition">
+              🔓 解除最終鎖定（補傳／修改）
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white/90 rounded-xl border border-blue-200 p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+            <div class="text-xs font-bold text-slate-800 flex items-center gap-2">
+              <span>📦 已登錄委外廠商報價單清單</span>
+              <span id="v2-quotes-count-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-800">0 筆</span>
+            </div>
+            <div class="inline-flex bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+              <button id="btn-v2-recalc" onclick="setV2Strategy('recalc')" class="px-3 py-1 text-[11px] font-semibold rounded-lg bg-blue-600 text-white">
+                依目標毛利率重算對外報價
+              </button>
+              <button id="btn-v2-absorb" onclick="setV2Strategy('absorb')" class="px-3 py-1 text-[11px] font-semibold rounded-lg text-slate-700 hover:bg-white">
+                維持 V1 報價（差額由毛利吸收）
+              </button>
+            </div>
+          </div>
+          <div id="v2-vendor-quotes-list" class="text-xs"></div>
+        </div>
+
+        <div id="v2-diff-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </section>
+
+      <!-- Pricing Strategy & Controls Card -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">定價策略與毛利目標控制</h2>
+            <p class="text-xs text-slate-500 mt-0.5">預設為手動輸入專案價與折數試算毛利，亦可切換目標毛利率自動反推對外售價。</p>
+          </div>
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button id="btn-pricing-manual" onclick="setPricingMode('manual')" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-white text-emerald-700 shadow-sm">
+              ✏️ 手動調整專案價
+            </button>
+            <button id="btn-pricing-auto" onclick="setPricingMode('auto')" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900">
+              🎯 目標毛利率自動算價
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div id="control-manual-box" class="p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-50/30 transition space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label class="block text-xs font-semibold text-slate-700">手動專案價（含稅 NT$）與快速折數</label>
+              <span id="manual-price-untaxed-hint" class="text-[11px] text-slate-500 tabular-nums">未稅換算：$0</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="input-manual-price" type="number" min="0" step="1000" value="0"
+                class="w-44 px-3 py-2 text-base font-bold text-slate-900 bg-white rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none text-right tabular-nums"
+                oninput="updateManualPrice(this.value)" />
+              <div class="flex flex-wrap gap-1 ml-auto">
+                <button onclick="applyQuickDiscount(0.8)" class="px-2 py-1 text-[11px] font-semibold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600">8折</button>
+                <button onclick="applyQuickDiscount(0.7)" class="px-2 py-1 text-[11px] font-semibold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600">7折</button>
+                <button onclick="applyQuickDiscount(0.6)" class="px-2 py-1 text-[11px] font-semibold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600">6折</button>
+                <button onclick="applyQuickDiscount(0.5)" class="px-2 py-1 text-[11px] font-semibold rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600">5折</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="control-auto-box" class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 transition space-y-2">
+            <label id="label-target-margin" class="block text-xs font-semibold text-slate-700">目標毛利率 (%)</label>
+            <div class="flex items-center gap-2">
+              <input id="input-target-margin" type="number" min="0" max="99" step="0.5" value="72.5"
+                class="w-28 px-3 py-2 text-base font-bold text-emerald-700 bg-white rounded-xl border border-emerald-300 focus:ring-2 focus:ring-emerald-500 outline-none text-right"
+                oninput="updateTargetMargin(this.value)" />
+              <span class="text-sm font-bold text-slate-500">%</span>
+              <div class="flex flex-wrap gap-1 ml-auto">
+                <button onclick="updateTargetMargin(40)" class="px-2 py-1 text-[11px] font-semibold rounded-lg bg-white border border-slate-200 hover:bg-emerald-50 text-slate-600">40%</button>
+                <button onclick="updateTargetMargin(50)" class="px-2 py-1 text-[11px] font-semibold rounded-lg bg-white border border-slate-200 hover:bg-emerald-50 text-slate-600">50%</button>
+                <button onclick="updateTargetMargin(65)" class="px-2 py-1 text-[11px] font-semibold rounded-lg bg-white border border-slate-200 hover:bg-emerald-50 text-slate-600">65%</button>
+                <button onclick="updateTargetMargin(72.5)" class="px-2 py-1 text-[11px] font-semibold rounded-lg bg-white border border-slate-200 hover:bg-emerald-50 text-slate-600">72.5%</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="control-agency-params" class="hidden p-3.5 rounded-xl border border-indigo-200 bg-indigo-50/40 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-indigo-900">代理商分潤參數（本案微調）</span>
+              <span id="agency-net-rate-info" class="text-[11px] text-indigo-700 font-medium"></span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[11px] text-indigo-700 mb-0.5">退傭 (%)</label>
+                <input id="param-comm" type="number" min="0" max="100" step="0.5" value="20"
+                  class="w-full px-2 py-1.5 text-xs font-bold text-right rounded-lg border border-indigo-200 bg-white outline-none"
+                  oninput="updateAgencyParam('commRate', this.value)" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-indigo-700 mb-0.5">現折 (%)</label>
+                <input id="param-cash" type="number" min="0" max="100" step="0.5" value="2"
+                  class="w-full px-2 py-1.5 text-xs font-bold text-right rounded-lg border border-indigo-200 bg-white outline-none"
+                  oninput="updateAgencyParam('cashRate', this.value)" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-indigo-700 mb-0.5">LG 分潤 (%)</label>
+                <input id="param-lg" type="number" min="0" max="100" step="1" value="50"
+                  class="w-full px-2 py-1.5 text-xs font-bold text-right rounded-lg border border-indigo-200 bg-white outline-none"
+                  oninput="updateAgencyParam('lgShareRate', this.value)" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Ad Inventory & Cost Table -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-sm font-bold text-slate-900">租賃車輛、配備與成本明細表（區分內部成本 vs 委外實支）</h2>
+              <span id="cost-lock-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                🔒 階段 1 鎖定參數預估成本
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">
+              實體品項之牌價與製作成本皆僅依「數量」計算（不乘以走期倍數）；數位／線上品項則會乘以走期倍數。階段 1 預估成本請至右上角「⚙️ 參數設定」調整，進入階段 2 後方可依委外報價修改。
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openAddItemModal()" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300 transition">
+              ＋ 新增本案客製品項
+            </button>
+            <button onclick="exportInternalCSV()" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-800 text-white hover:bg-slate-700 transition">
+              📥 匯出內部試算 CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase whitespace-nowrap">
+                <th class="py-3 px-3 min-w-[100px]">類型</th>
+                <th class="py-3 px-3 min-w-[190px]">品項名稱</th>
+                <th class="py-3 px-2 min-w-[108px] text-right">數量</th>
+                <th class="py-3 px-2 min-w-[84px] text-right">租期</th>
+                <th class="py-3 px-2 min-w-[72px] text-center">單位</th>
+                <th class="py-3 px-2 min-w-[132px] text-right">單位牌價</th>
+                <th class="py-3 px-3 min-w-[120px] text-right">牌價小計</th>
+                <th class="py-3 px-2 min-w-[116px] text-right bg-amber-50/60 text-amber-800">🏢 內部成本</th>
+                <th class="py-3 px-2 min-w-[104px] text-right bg-amber-50/60 text-amber-800">💸 委外實支</th>
+                <th class="py-3 px-3 min-w-[120px] text-right bg-amber-50/60 text-amber-900">成本小計(未稅)</th>
+                <th class="agency-col hidden py-3 px-2 min-w-[124px] text-right bg-indigo-50/60 text-indigo-800">對外製作單價</th>
+                <th class="agency-col hidden py-3 px-3 min-w-[120px] text-right bg-indigo-50/60 text-indigo-900">對外製作小計</th>
+                <th class="py-3 px-2 w-8"></th>
+              </tr>
+            </thead>
+            <tbody id="catalog-tbody" class="divide-y divide-slate-100"></tbody>
+            <tfoot id="catalog-tfoot" class="bg-slate-50 border-t-2 border-slate-200 font-bold text-xs"></tfoot>
+          </table>
+        </div>
+      </section>
+
+      <!-- Agency Dual-Ledger Breakdown -->
+      <section id="agency-breakdown-section" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-indigo-200 shadow-sm p-5 space-y-3">
+          <h3 class="text-sm font-bold text-indigo-900 flex items-center gap-2">
+            📘 對外分潤帳（給 LINE GO / 委刊單附件 2）
+          </h3>
+          <div id="agency-ext-table"></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-emerald-200 shadow-sm p-5 space-y-3">
+          <h3 class="text-sm font-bold text-emerald-900 flex items-center gap-2">
+            📗 WeMo 內部實賺帳（實際開票與毛利）
+          </h3>
+          <div id="agency-int-table"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- VIEW 2: EXTERNAL QUOTATION / INSERTION ORDER ATTACHMENT -->
+    <div id="view-external" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-3 no-print">
+        <div class="text-xs text-emerald-900">
+          <strong>🔒 對外安全模式：</strong>本頁已自動隱藏所有 WeMo 🏢 內部成本成本、人力成本與真實毛利率，可直接列印 PDF 或提供客戶確認。
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="exportExternalCSV()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition">
+            📥 匯出對外 CSV
+          </button>
+          <button onclick="window.print()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">
+            🖨️ 列印 / 另存 PDF
+          </button>
+        </div>
+      </div>
+      <article id="external-document" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-10 max-w-4xl mx-auto"></article>
+    </div>
+
+  </main>
+
+  <!-- MODAL: PROJECT LIBRARY -->
+  <div id="modal-projects" onclick="if(event.target === this) closeProjectLibrary()"
+    class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-6xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-indigo-50/60">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            📁 專案庫管理
+            <span id="lib-total-badge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-indigo-100 text-indigo-800">0 筆專案</span>
+          </h3>
+          <p class="text-xs text-slate-500 mt-0.5">可隨時開啟已儲存的專案繼續編輯、切換 V1/V2 階段、更新進度狀態或匯出備份。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportFilteredProjectsCSV()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">
+            📊 匯出區間報表 (CSV)
+          </button>
+          <button onclick="exportAllProjectsJSON()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-700 hover:bg-slate-50 border border-slate-300 transition">
+            📤 匯出備份
+          </button>
+          <label class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-700 hover:bg-slate-50 border border-slate-300 transition cursor-pointer">
+            📥 匯入備份
+            <input type="file" accept=".json" class="hidden" onchange="importAllProjectsJSON(event)" />
+          </label>
+          <button onclick="closeProjectLibrary()" class="text-slate-400 hover:text-slate-600 text-2xl leading-none ml-1">&times;</button>
+        </div>
+      </div>
+
+      <div class="px-6 py-3 border-b border-slate-200 bg-slate-50/70 space-y-2 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="lib-search" type="text" placeholder="搜尋專案名稱或客戶..."
+            class="px-3 py-2 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500"
+            oninput="renderProjectLibrary()" />
+          <select id="lib-filter-mode" class="px-3 py-2 rounded-xl border border-slate-300 bg-white outline-none" onchange="renderProjectLibrary()">
+            <option value="all">全部模式</option>
+            <option value="short">活動短租</option>
+            <option value="long">企業長租</option>
+          </select>
+          <select id="lib-filter-stage" class="px-3 py-2 rounded-xl border border-slate-300 bg-white outline-none" onchange="renderProjectLibrary()">
+            <option value="all">全部階段</option>
+            <option value="v1">V1 初估</option>
+            <option value="v2">V2 確切成本</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <span class="font-semibold text-slate-600 whitespace-nowrap">📅 走期區間篩選：</span>
+          <input id="lib-filter-start" type="date"
+            class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500"
+            onchange="renderProjectLibrary()" />
+          <span class="text-slate-400">～</span>
+          <input id="lib-filter-end" type="date"
+            class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500"
+            onchange="renderProjectLibrary()" />
+          <button onclick="clearProjectLibraryDateFilter()" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-600 hover:bg-slate-100 border border-slate-300 font-medium transition">
+            清除日期
+          </button>
+          <span id="lib-filter-summary" class="ml-auto text-[11px] font-semibold text-emerald-700 tabular-nums"></span>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-auto">
+        <table class="w-full text-left border-collapse text-xs tabular-nums">
+          <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 sticky top-0 whitespace-nowrap">
+            <tr>
+              <th class="py-2.5 px-4">專案名稱 / 客戶</th>
+              <th class="py-2.5 px-3">租期</th>
+              <th class="py-2.5 px-3">模式 / 階段</th>
+              <th class="py-2.5 px-3 text-right">專案價 (含稅)</th>
+              <th class="py-2.5 px-3 text-right">預估 / 實際成本 (含稅)</th>
+              <th class="py-2.5 px-3 text-right">預估毛利率 / 實際毛利率</th>
+              <th class="py-2.5 px-3">最後更新</th>
+              <th class="py-2.5 px-4 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="project-library-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+
+      <div class="px-6 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button onclick="closeProjectLibrary()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition">
+          關閉
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SETTINGS (RULES & CATALOG) -->
+  <div id="modal-settings" onclick="if(event.target === this) closeSettingsModal()"
+    class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-6xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">⚙️ 平台參數、紅線規則與標準價目表設定</h3>
+          <p class="text-xs text-slate-500 mt-0.5">此處調整會即時生效並自動同步至雲端，作為階段 1 初估與警示紅線的基準。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportConfigJSON()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 transition">
+            📤 匯出設定檔
+          </button>
+          <label class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 transition cursor-pointer">
+            📥 匯入設定檔
+            <input type="file" accept=".json" class="hidden" onchange="importConfigJSON(event)" />
+          </label>
+          <button onclick="openResetConfirmModal()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">
+            ↺ 恢復出廠預設
+          </button>
+          <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600 text-2xl leading-none ml-1">&times;</button>
+        </div>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-6 text-xs">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="p-4 rounded-xl border border-emerald-200 bg-emerald-50/30 space-y-3">
+            <h4 class="font-bold text-emerald-900">活動短租預設與紅線</h4>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">預設毛利率(%)</label>
+                <input id="cfg-direct-target" type="number" step="0.5" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-right font-semibold" onchange="updateRule('short', 'defaultTargetMargin', this.value)" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">最低折數紅線</label>
+                <input id="cfg-direct-disc" type="number" step="0.1" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-right font-semibold" onchange="updateRule('short', 'minDiscount', this.value)" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">最低毛利(%)</label>
+                <input id="cfg-direct-margin" type="number" step="0.5" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-right font-semibold" onchange="updateRule('short', 'minMargin', this.value)" />
+              </div>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl border border-indigo-200 bg-indigo-50/30 space-y-3">
+            <h4 class="font-bold text-indigo-900">企業長租預設與紅線</h4>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">預設開票毛利(%)</label>
+                <input id="cfg-agency-target" type="number" step="0.5" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-right font-semibold" onchange="updateRule('long', 'defaultTargetMargin', this.value)" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">最低折數紅線</label>
+                <input id="cfg-agency-disc" type="number" step="0.1" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-right font-semibold" onchange="updateRule('long', 'minDiscount', this.value)" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">最低毛利(%)</label>
+                <input id="cfg-agency-margin" type="number" step="0.5" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-right font-semibold" onchange="updateRule('long', 'minMargin', this.value)" />
+              </div>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
+            <h4 class="font-bold text-slate-800">分潤與稅率預設</h4>
+            <div class="grid grid-cols-4 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">退傭(%)</label>
+                <input id="cfg-split-comm" type="number" step="0.5" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-right font-semibold" onchange="updateRule('split', 'commRate', this.value)" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">現折(%)</label>
+                <input id="cfg-split-cash" type="number" step="0.5" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-right font-semibold" onchange="updateRule('split', 'cashRate', this.value)" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">LG分潤(%)</label>
+                <input id="cfg-split-lg" type="number" step="1" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-right font-semibold" onchange="updateRule('split', 'lgShareRate', this.value)" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">營業稅(%)</label>
+                <input id="cfg-split-tax" type="number" step="0.5" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-right font-semibold" onchange="updateRule('split', 'taxRate', this.value)" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="font-bold text-slate-900">標準廣告版位價目表</h4>
+            <button onclick="addNewCatalogItem()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-semibold transition">
+              ＋ 新增標準版位
+            </button>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs tabular-nums">
+              <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                <tr>
+                  <th class="py-2.5 px-2 text-center">啟用</th>
+                  <th class="py-2.5 px-2">類型</th>
+                  <th class="py-2.5 px-2">版位名稱</th>
+                  <th class="py-2.5 px-2 text-center">數量單位</th>
+                  <th class="py-2.5 px-2 text-center">走期單位</th>
+                  <th class="py-2.5 px-2 text-right">預設牌價</th>
+                  <th class="py-2.5 px-2">成本模式</th>
+                  <th class="py-2.5 px-2 text-right">🏢 內部成本</th>
+                  <th class="py-2.5 px-2 text-right">💸 委外實支</th>
+                  <th class="py-2.5 px-2 text-right">對外製作費</th>
+                  <th class="py-2.5 px-2 text-center">線上版位</th>
+                  <th class="py-2.5 px-2 text-center">刪除</th>
+                </tr>
+              </thead>
+              <tbody id="settings-catalog-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button onclick="closeSettingsModal()" class="px-5 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition">
+          完成並返回
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TIERED PRICING EDITOR -->
+  <div id="modal-tier" onclick="if(event.target === this) closeTierModal()"
+    class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">編輯階梯報價級距</h3>
+          <p id="tier-modal-subtitle" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button onclick="closeTierModal()" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      </div>
+      <div id="tier-rows-container" class="space-y-2 max-h-64 overflow-y-auto text-xs"></div>
+      <button onclick="addTierRow()" class="w-full py-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">
+        ＋ 新增級距
+      </button>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeTierModal()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">取消</button>
+        <button onclick="saveTierModal()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700">儲存級距</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FACTORY RESET CONFIRMATION -->
+  <div id="modal-reset-confirm" onclick="if(event.target === this) closeResetConfirmModal()"
+    class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[70] hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <h3 class="text-base font-bold text-rose-700">確認恢復出廠預設值？</h3>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        這會將所有標準版位牌價、階梯級距與紅線規則重設為系統初始值（不會刪除您已儲存的專案）。確定要繼續嗎？
+      </p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeResetConfirmModal()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">取消</button>
+        <button onclick="executeFactoryReset()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700">確認恢復預設</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD CUSTOM ITEM FOR CURRENT PROJECT -->
+  <div id="modal-add-item" onclick="if(event.target === this) closeAddItemModal()"
+    class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4 text-xs">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">＋ 新增本案客製品項</h3>
+        <button onclick="closeAddItemModal()" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">品項名稱 *</label>
+          <input id="new-name" type="text" placeholder="例如：60元面額券 / 特殊印刷製作"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">分類</label>
+            <select id="new-cat" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white outline-none">
+              <option value="客製/其他">客製/其他</option>
+              <option value="車體">車體</option>
+              <option value="虛實整合">虛實整合</option>
+              <option value="數位">數位</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">計算類型</label>
+            <select id="new-type" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white outline-none">
+              <option value="offline">實體（金額不乘走期）</option>
+              <option value="online">數位／線上（金額乘走期）</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">單位</label>
+            <input id="new-unit" type="text" value="式" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-center outline-none" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">單位牌價 (未稅)</label>
+            <input id="new-list" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-right outline-none" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">對外製作單價</label>
+            <input id="new-ext-prod" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-right outline-none" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">🏢 內部成本單價</label>
+            <input id="new-int-prod" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-right outline-none" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">💸 委外實支單價</label>
+            <input id="new-int-labor" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-right outline-none" />
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAddItemModal()" class="px-4 py-2 font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">取消</button>
+        <button onclick="confirmAddItem()" class="px-4 py-2 font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700">新增至本案</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PROJECT SUMMARY TEXT GENERATOR -->
+  <div id="modal-project-summary" onclick="if(event.target === this) closeSummaryModal()"
+    class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-emerald-50/70">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            📝 專案摘要文案生成器
+            <span id="summary-stage-pill" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-50 text-amber-700 border border-amber-200">V1 初估</span>
+          </h3>
+          <p class="text-xs text-slate-500 mt-0.5">自動依目前版位、製作成本、毛利算式與走期組出標準內部簽呈／回報文案。</p>
+        </div>
+        <button onclick="closeSummaryModal()" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">專案目的 Objective 說明</label>
+            <input id="summary-objective" type="text"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-emerald-500"
+              oninput="updateSummaryObjective(this.value)" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">製作成本括號備註</label>
+            <input id="summary-cost-note" type="text"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-emerald-500"
+              oninput="updateSummaryCostNote(this.value)" />
+          </div>
+        </div>
+
+        <div id="summary-agency-options" class="hidden flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200">
+          <span class="font-semibold text-indigo-900">代理商版營收顯示口徑：</span>
+          <div class="inline-flex bg-white p-0.5 rounded-lg border border-indigo-200">
+            <button id="btn-sum-rev-project" onclick="setSummaryAgencyRevType('project')" class="px-2.5 py-1 text-[11px] font-semibold rounded-md bg-indigo-600 text-white">對客戶專案價 (含稅)</button>
+            <button id="btn-sum-rev-invoice" onclick="setSummaryAgencyRevType('invoice')" class="px-2.5 py-1 text-[11px] font-semibold rounded-md text-indigo-700 hover:bg-indigo-50">WeMo 實際開票 (含稅)</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1.5">點選標記「（贈）」品項：</label>
+          <div id="summary-bonus-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="font-semibold text-slate-700">預覽與微調文案</label>
+            <button onclick="regenerateSummaryText()" class="text-[11px] font-semibold text-emerald-700 hover:underline">↺ 重新依試算表產生</button>
+          </div>
+          <textarea id="summary-output-textarea" rows="15"
+            class="w-full p-3.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white font-mono text-xs leading-relaxed text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+        <button onclick="closeSummaryModal()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">關閉</button>
+        <button onclick="copySummaryText()" class="px-5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">
+          📋 一鍵複製文案
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GOOGLE SHEETS CLOUD SYNC SETUP -->
+  <div id="modal-cloud-sync" onclick="if(event.target === this) closeCloudSyncModal()"
+    class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-sky-50/70">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            ☁️ Google 試算表雲端資料庫設定
+            <span id="cloud-status-pill" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-200 text-slate-700">未連線</span>
+          </h3>
+          <p class="text-xs text-slate-500 mt-0.5">串接 Google 試算表後，所有專案與價目表都會永久保存並支援跨裝置／團隊同步。</p>
+        </div>
+        <button onclick="closeCloudSyncModal()" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs">
+        <div class="space-y-2">
+          <label class="block font-bold text-slate-800">Google Apps Script 網頁應用程式網址（Web App URL）</label>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="input-gas-url" type="url" placeholder="https://script.google.com/macros/s/....../exec"
+              class="flex-1 px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none font-mono text-xs" />
+            <button onclick="saveAndTestGasUrl()" id="btn-test-gas" class="px-4 py-2 rounded-xl bg-sky-600 text-white hover:bg-sky-700 font-semibold whitespace-nowrap shadow-sm transition">
+              🔗 測試並連線
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="syncFromGoogleSheet(true)" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 font-semibold transition">
+                🔄 立即從試算表重新同步
+              </button>
+              <button onclick="disconnectGasUrl()" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600 border border-slate-200 font-medium transition">
+                中斷連線
+              </button>
+            </div>
+            <span id="cloud-last-sync" class="text-[11px] text-slate-400"></span>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="font-bold text-slate-800">📖 3 分鐘設定教學（只需設定一次）</h4>
+            <button onclick="copyGasScriptCode()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white hover:bg-slate-700 font-semibold transition">
+              📋 一鍵複製 Apps Script 程式碼
+            </button>
+          </div>
+          <ol class="list-decimal list-inside space-y-1.5 text-slate-600 leading-relaxed">
+            <li>新建一份空白 <strong>Google 試算表</strong>（例如命名為「WeMo 廣告報價資料庫」）。</li>
+            <li>點上方選單 <strong>「擴充功能 → Apps Script」</strong>，把編輯器內原本的程式碼全部清空。</li>
+            <li>點擊上方 <strong>「📋 一鍵複製 Apps Script 程式碼」</strong>，貼進編輯器並按 <strong>Ctrl+S 儲存</strong>。</li>
+            <li>點右上角 <strong>「部署 → 新增部署作業」</strong>，類型選 <strong>「網頁應用程式」</strong>（執行身分選「我」，誰可以存取選「所有人」）。</li>
+            <li>完成授權後複製產出的 <strong>網頁應用程式網址（結尾為 <code>/exec</code>）</strong>，貼回上方欄位按「🔗 測試並連線」即可！</li>
+          </ol>
+          <textarea id="gas-script-preview" readonly rows="8"
+            class="w-full p-2.5 rounded-lg border border-slate-200 bg-white font-mono text-[11px] text-slate-600 outline-none"></textarea>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button onclick="closeCloudSyncModal()" class="px-5 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition">
+          關閉
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: WEBSITE UPDATE & MAINTENANCE GUIDE -->
+  <div id="modal-update-guide" onclick="if(event.target === this) closeUpdateGuideModal()"
+    class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-amber-50/70">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            📖 未來網站更新與維護指南（模組化 GitHub Pages 版）
+          </h3>
+          <p class="text-xs text-slate-500 mt-0.5">本平台已拆分為多個獨立模組，未來修改單一功能只需更新對應的 .js 檔案即可。</p>
+        </div>
+        <button onclick="closeUpdateGuideModal()" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs text-slate-700 leading-relaxed">
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <h4 class="font-bold text-slate-900 text-sm">🔄 更新網站 3 步驟</h4>
+          <ol class="list-decimal list-inside space-y-2">
+            <li><strong>只傳要改的小檔給 Gemini：</strong>例如改毛利公式傳 <code>js/calc.js</code>、改 PAF 傳 <code>js/ai-paf.js</code>、改雲端同步傳 <code>js/cloud.js</code>。</li>
+            <li><strong>覆蓋上傳到 GitHub：</strong>到 GitHub Repository 中覆蓋更新該檔案並按 <strong>Commit changes</strong>。</li>
+            <li><strong>自動生效：</strong>等約 1 分鐘，GitHub Pages 與嵌入的 Google Sites 就會自動更新為最新版，不需重貼程式碼！</li>
+          </ol>
+        </div>
+        <div class="p-4 rounded-xl bg-sky-50/70 border border-sky-200 space-y-1.5 text-sky-900">
+          <h4 class="font-bold text-sm">📊 Google 試算表資料庫注意事項</h4>
+          <ul class="list-disc list-inside space-y-1">
+            <li>已儲存的專案與價目表存放在對應 Google 試算表的 <code>Projects</code> 與 <code>Settings</code> 分頁中。</li>
+            <li><strong>請勿手動修改最後一欄 <code>payloadJson</code></strong>，以免資料格式損毀導致平台無法讀取。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button onclick="closeUpdateGuideModal()" class="px-5 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition">
+          我知道了
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: STAGE 2 AI VENDOR QUOTATION SCANNER -->
+  <div id="modal-ai-quote-import" onclick="if(event.target === this) closeAiQuoteModal()"
+    class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[65] hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-indigo-50/70">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            🤖 AI 分批辨識委外廠商報價單／發票（階段 2 專用）
+            <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-indigo-100 text-indigo-800">支援僅有總價自動換算單價</span>
+            <span id="ai-quote-route-badge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600">準備中</span>
+          </h3>
+          <p class="text-xs text-slate-500 mt-0.5">支援分次上傳不同廠商報價單或發票（自動累加不覆蓋前次紀錄），預設直接採用含稅總額除以本案版位數量換算單位成本。</p>
+        </div>
+        <button onclick="closeAiQuoteModal()" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="space-y-2">
+            <label class="block font-bold text-slate-800">1. 上傳本批委外報價單或發票（圖片 JPG/PNG 或 PDF）</label>
+            <div id="ai-quote-dropzone"
+              ondragover="event.preventDefault(); this.classList.add('border-indigo-500', 'bg-indigo-50/60');"
+              ondragleave="this.classList.remove('border-indigo-500', 'bg-indigo-50/60');"
+              ondrop="handleAiQuoteDrop(event)"
+              onclick="document.getElementById('ai-quote-file-input').click()"
+              class="border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-2xl p-5 text-center cursor-pointer transition bg-slate-50/70 flex flex-col items-center justify-center min-h-[145px] gap-2">
+              <input id="ai-quote-file-input" type="file" accept="image/*,.pdf" class="hidden" onchange="handleAiQuoteInputChange(event)" />
+              <div id="ai-quote-file-empty" class="space-y-1.5">
+                <div class="text-2xl">📄</div>
+                <div class="font-semibold text-slate-700">點擊選擇報價單、拖曳至此，或直接 <kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-[10px]">Ctrl+V</kbd> 貼上截圖</div>
+                <div class="text-[11px] text-slate-400">支援 PNG、JPG、WEBP、PDF（廠商只寫總價亦可自動換算）</div>
+              </div>
+              <div id="ai-quote-file-preview" class="hidden w-full space-y-2">
+                <img id="ai-quote-img-thumb" onclick="event.stopPropagation(); previewCurrentAiQuoteFile();" title="點擊放大檢視原圖" class="hidden max-h-28 mx-auto rounded-lg border border-slate-200 shadow-sm object-contain cursor-zoom-in hover:opacity-90 transition" alt="報價單預覽" />
+                <div id="ai-quote-pdf-badge" onclick="event.stopPropagation(); previewCurrentAiQuoteFile();" title="點擊檢視 PDF" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-semibold cursor-pointer hover:bg-rose-100 transition">
+                  <span>📑 PDF 報價單已載入（點此檢視）</span>
+                </div>
+                <div class="flex items-center justify-center gap-2">
+                  <button type="button" onclick="event.stopPropagation(); previewCurrentAiQuoteFile();" id="ai-quote-file-name" class="font-semibold text-indigo-600 hover:text-indigo-800 underline truncate max-w-[240px] cursor-pointer" title="點擊檢視檔案"></button>
+                  <button type="button" onclick="event.stopPropagation(); clearAiQuoteFile();" class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold">移除</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <label class="block font-bold text-slate-800">2. 文字補述／人工說明（可搭配左側照片或檔案一起送出）</label>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">AI 優先依補述判讀</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] text-slate-500">快捷補述：</span>
+              <button type="button" onclick="appendAiQuoteHint('這張對應版位是：')" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 border border-slate-200 text-[11px] font-medium transition">＋指定版位</button>
+              <button type="button" onclick="appendAiQuoteHint('此筆屬於施作／派樣人力費')" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 border border-slate-200 text-[11px] font-medium transition">＋屬施作人力</button>
+              <button type="button" onclick="appendAiQuoteHint('此筆屬於印刷／材料製作費')" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 border border-slate-200 text-[11px] font-medium transition">＋屬印刷製作</button>
+              <button type="button" onclick="appendAiQuoteHint('換算分母數量請用：')" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 border border-slate-200 text-[11px] font-medium transition">＋指定數量</button>
+              <button type="button" onclick="appendAiQuoteHint('請只擷取以下項目／方案金額：')" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 border border-slate-200 text-[11px] font-medium transition">＋只抓特定方案</button>
+              <button type="button" onclick="clearAiQuoteText()" class="ml-auto px-2 py-0.5 rounded-md text-slate-400 hover:text-rose-600 text-[11px] transition">清空文字</button>
+            </div>
+            <textarea id="ai-quote-text-input" rows="5"
+              placeholder="報價單寫得太簡略或不清楚時，可在此用白話補充給 AI（會與左側照片／PDF 一起判讀）：&#10;• 例如：單子上的「活動執行費」其實是擋泥板拆貼施作，數量以 700 台換算&#10;• 例如：報價單有 A/B 兩案，請只抓 B 案含稅 $85,000，廠商是瑪思活動創意"
+              class="flex-1 w-full p-3 rounded-2xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none leading-relaxed"></textarea>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <details class="text-[11px] text-slate-500">
+            <summary class="cursor-pointer hover:text-indigo-700 font-medium select-none">⚙️ 進階設定（選填個人備援 Gemini API Key）</summary>
+            <div class="mt-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-2">
+              <input id="ai-optional-api-key" type="password" placeholder="若團隊試算表後端已設定 Key 則完全免填"
+                class="w-72 max-w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-[11px] outline-none focus:ring-2 focus:ring-indigo-500"
+                onchange="saveOptionalGeminiKey(this.value)" />
+              <span class="text-[10px] text-slate-400">僅儲存在本機瀏覽器 localStorage</span>
+            </div>
+          </details>
+
+          <button id="btn-run-ai-quote" onclick="runAiQuoteExtraction()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 font-semibold shadow-sm transition flex items-center gap-2">
+            <span>✨ 開始 AI 辨識本批報價單</span>
+          </button>
+        </div>
+
+        <div id="ai-quote-loading" class="hidden p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-center justify-center gap-3 text-indigo-800 font-semibold">
+          <svg class="animate-spin h-5 w-5 text-indigo-600" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+          </svg>
+          <span>AI 正在擷取廠商總價並自動換算本案版位單位成本，請稍候...</span>
+        </div>
+
+        <div id="ai-quote-results-section" class="hidden space-y-3 pt-3 border-t border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <h4 class="font-bold text-slate-900">本批辨識結果核對表（預設直接採用含稅總額）</h4>
+              <span id="ai-quote-vendor-badge" class="hidden px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-semibold text-[11px]"></span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200 cursor-pointer">
+                <input id="ai-quote-convert-tax" type="checkbox" class="accent-amber-600" onchange="toggleAiTaxConversion()" />
+                <span>改為 ÷1.05 轉未稅（不勾選＝直接用含稅價）</span>
+              </label>
+            </div>
+          </div>
+          <p id="ai-quote-ai-notes" class="text-[11px] text-slate-500"></p>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs tabular-nums">
+              <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                <tr>
+                  <th class="py-2 px-2 text-center w-10">加入</th>
+                  <th class="py-2 px-2 min-w-[140px]">匯款廠商</th>
+                  <th class="py-2 px-2 min-w-[160px]">報價品名</th>
+                  <th class="py-2 px-2 min-w-[165px]">對應本案版位</th>
+                  <th class="py-2 px-2 w-36">歸屬成本欄位</th>
+                  <th class="py-2 px-2 w-32 text-right">廠商總報價 (含稅)</th>
+                  <th class="py-2 px-2 w-24 text-right">換算數量</th>
+                  <th class="py-2 px-2.5 text-right min-w-[130px]">自動換算單位成本</th>
+                </tr>
+              </thead>
+              <tbody id="ai-quote-results-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-[11px] text-slate-500">💡 加入後不會覆蓋其他廠商已登錄的報價，可繼續上傳下一張。</span>
+        <div class="flex items-center gap-2">
+          <button onclick="closeAiQuoteModal()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">關閉</button>
+          <button id="btn-apply-ai-quote" onclick="applyAiQuoteResults()" disabled
+            class="px-5 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition">
+            ➕ 加入本批報價單至階段 2
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MANUAL LUMP-SUM VENDOR QUOTE ENTRY (STAGE 2) -->
+  <div id="modal-manual-vendor-quote" onclick="if(event.target === this) closeManualVendorQuoteModal()"
+    class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[66] hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 space-y-4 text-xs">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">＋ 手動登錄廠商總價報價單</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">輸入廠商含稅總報價，系統自動除以版位數量換算單價並產出請款事由。</p>
+        </div>
+        <button onclick="closeManualVendorQuoteModal()" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">匯款廠商名稱</label>
+            <input id="mvq-vendor" type="text" placeholder="例如：瑪思活動創意有限公司"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">品名 / 施作項目 *</label>
+            <input id="mvq-item-name" type="text" placeholder="例如：WeMo車吊牌施作(雙北+高雄)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">對應本案版位 *</label>
+            <select id="mvq-matched-item" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500"
+              onchange="onManualVendorItemSelectChange()"></select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">歸屬成本欄位</label>
+            <select id="mvq-category" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="labor">💸 委外實支（施作 / 派樣 / 安裝）</option>
+              <option value="prod">🏢 內部成本（印刷 / 輸出 / 材料）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">廠商總報價金額（含稅 NT$）*</label>
+            <input id="mvq-total" type="number" min="0" step="1" placeholder="例如：321699"
+              class="w-full px-3 py-2 rounded-xl border border-indigo-300 font-bold text-right text-indigo-900 outline-none focus:ring-2 focus:ring-indigo-500 tabular-nums"
+              oninput="updateManualVendorPreview()" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">換算分母數量</label>
+            <input id="mvq-qty" type="number" min="1" step="1" value="1"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-right outline-none focus:ring-2 focus:ring-indigo-500 tabular-nums"
+              oninput="updateManualVendorPreview()" />
+          </div>
+        </div>
+
+        <div id="mvq-preview-box" class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 text-indigo-900 font-semibold tabular-nums">
+          自動換算單位成本：請輸入總報價金額
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">補充備註（選填）</label>
+          <input id="mvq-note" type="text" placeholder="例如：含雙北＋高雄急件拆貼費、依 LINE 對話確認金額..."
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeManualVendorQuoteModal()" class="px-4 py-2 font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">取消</button>
+        <button onclick="confirmManualVendorQuote()" class="px-5 py-2 font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm">➕ 加入報價清單</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: INSERTION ORDER TO PAF GENERATOR -->
+  <div id="modal-paf-generator" onclick="if(event.target === this) closePafModal()"
+    class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[65] hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-violet-50/70">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            📄 委刊單自動生成 PAF（Project Approval Form）
+            <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-violet-100 text-violet-800">WeMo 標準格式</span>
+            <span id="paf-route-badge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600">準備中</span>
+          </h3>
+          <p class="text-xs text-slate-500 mt-0.5">上傳委刊單或直接由目前報價表產生，自動計算內部成本與毛利率，並一鍵匯出 Word 檔（.doc）。</p>
+        </div>
+        <button onclick="closePafModal()" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-slate-700">PAF 表格格式：</span>
+            <div class="inline-flex bg-white p-0.5 rounded-xl border border-slate-200 shadow-sm">
+              <button id="btn-paf-mode-direct" onclick="setPafMode('direct')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-violet-600 text-white transition">
+                🏢 一般直客版
+              </button>
+              <button id="btn-paf-mode-agency" onclick="setPafMode('agency')" class="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">
+                🤝 LINE GO 代銷版
+              </button>
+            </div>
+          </div>
+          <button onclick="generatePafFromWorkspace()" class="px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">
+            ⚡ 直接從目前主報價表生成 PAF
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="space-y-2">
+            <label class="block font-bold text-slate-800">1. 上傳委刊單檔案（圖片 JPG/PNG 或 PDF）</label>
+            <div id="paf-dropzone"
+              ondragover="event.preventDefault(); this.classList.add('border-violet-500', 'bg-violet-50/60');"
+              ondragleave="this.classList.remove('border-violet-500', 'bg-violet-50/60');"
+              ondrop="handlePafDrop(event)"
+              onclick="document.getElementById('paf-file-input').click()"
+              class="border-2 border-dashed border-slate-300 hover:border-violet-400 rounded-2xl p-5 text-center cursor-pointer transition bg-slate-50/70 flex flex-col items-center justify-center min-h-[145px] gap-2">
+              <input id="paf-file-input" type="file" accept="image/*,.pdf" class="hidden" onchange="handlePafInputChange(event)" />
+              <div id="paf-file-empty" class="space-y-1.5">
+                <div class="text-2xl">📑</div>
+                <div class="font-semibold text-slate-700">點擊選擇委刊單、拖曳至此，或直接 <kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-[10px]">Ctrl+V</kbd> 貼上截圖</div>
+                <div class="text-[11px] text-slate-400">支援 PNG、JPG、WEBP、PDF（建議 15MB 以內）</div>
+              </div>
+              <div id="paf-file-preview" class="hidden w-full space-y-2">
+                <img id="paf-img-thumb" onclick="event.stopPropagation(); previewCurrentPafFile();" title="點擊放大檢視原圖" class="hidden max-h-28 mx-auto rounded-lg border border-slate-200 shadow-sm object-contain cursor-zoom-in hover:opacity-90 transition" alt="委刊單預覽" />
+                <div id="paf-pdf-badge" onclick="event.stopPropagation(); previewCurrentPafFile();" title="點擊檢視 PDF" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-semibold cursor-pointer hover:bg-rose-100 transition">
+                  <span>📑 PDF 委刊單已載入（點此檢視）</span>
+                </div>
+                <div class="flex items-center justify-center gap-2">
+                  <button type="button" onclick="event.stopPropagation(); previewCurrentPafFile();" id="paf-file-name" class="font-semibold text-violet-600 hover:text-violet-800 underline truncate max-w-[240px] cursor-pointer" title="點擊檢視檔案"></button>
+                  <button type="button" onclick="event.stopPropagation(); clearPafFile();" class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold">移除</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2 flex flex-col">
+            <label class="block font-bold text-slate-800">2. 或直接貼上委刊單文字內容</label>
+            <textarea id="paf-text-input" rows="6"
+              placeholder="例如：&#10;專案名稱：Zenith Media_復仇者聯盟&#10;委刊公司：香港商陽獅銳奇媒體股份有限公司台灣分公司實力媒體事業處&#10;報價聯絡人：Tiger&#10;執行期間：2026/11/30-2026/12/27&#10;車貼(前斜板+車身) 80台 1個月 $8,000..."
+              class="flex-1 w-full p-3 rounded-2xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-violet-500 outline-none leading-relaxed"></textarea>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <details class="text-[11px] text-slate-500">
+            <summary class="cursor-pointer hover:text-violet-700 font-medium select-none">⚙️ 進階設定（選填個人備援 Gemini API Key）</summary>
+            <div class="mt-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-2">
+              <input id="paf-optional-api-key" type="password" placeholder="若團隊試算表後端已設定 Key 則完全免填"
+                class="w-72 max-w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-[11px] outline-none focus:ring-2 focus:ring-violet-500"
+                onchange="saveOptionalGeminiKey(this.value)" />
+              <span class="text-[10px] text-slate-400">與階段 2 AI 辨識共用同一組 Key 設定</span>
+            </div>
+          </details>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-200 cursor-pointer select-none">
+              <input id="paf-auto-sync-main" type="checkbox" checked class="accent-emerald-600 w-3.5 h-3.5" />
+              <span>辨識後自動填入主報價表數量與資訊</span>
+            </label>
+            <button id="btn-run-paf-extract" onclick="runPafExtraction()" class="px-5 py-2.5 rounded-xl bg-violet-600 text-white hover:bg-violet-700 font-semibold shadow-sm transition flex items-center gap-2">
+              <span>✨ AI 辨識委刊單並產生 PAF</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="paf-loading" class="hidden p-5 rounded-2xl bg-violet-50/70 border border-violet-200 flex items-center justify-center gap-3 text-violet-800 font-semibold">
+          <svg class="animate-spin h-5 w-5 text-violet-600" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+          </svg>
+          <span>AI 正在判讀委刊單並對照平台內部成本，請稍候...</span>
+        </div>
+
+        <div id="paf-editor-section" class="hidden space-y-5 pt-3 border-t border-slate-200">
+          <div id="paf-financial-summary" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums"></div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 bg-slate-50/80 p-4 rounded-2xl border border-slate-200">
+            <div>
+              <label id="paf-label-projectName" class="block text-[11px] font-semibold text-slate-600 mb-1">專案名稱（自動補上 廣告_）</label>
+              <input id="paf-field-projectName" type="text"
+                class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold outline-none focus:ring-2 focus:ring-violet-500"
+                oninput="updatePafField('projectName', this.value)" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">承辦人</label>
+              <input id="paf-field-handler" type="text"
+                class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-violet-500"
+                oninput="updatePafField('handler', this.value)" />
+            </div>
+            <div>
+              <label id="paf-label-price" class="block text-[11px] font-semibold text-slate-600 mb-1">專案價（含稅 NT$）</label>
+              <input id="paf-field-price" type="number" min="0"
+                class="w-full px-3 py-1.5 rounded-lg border border-violet-300 bg-white font-bold text-right tabular-nums outline-none focus:ring-2 focus:ring-violet-500"
+                oninput="updatePafPriceField(this.value)" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">合作對象（委刊公司全稱）</label>
+              <input id="paf-field-partner" type="text"
+                class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-violet-500"
+                oninput="updatePafField('partner', this.value)" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">時程起訖</label>
+              <input id="paf-field-schedule" type="text"
+                class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-violet-500"
+                oninput="updatePafField('schedule', this.value)" />
+            </div>
+          </div>
+
+          <div id="paf-agency-params-bar" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3 bg-indigo-50/60 p-3.5 rounded-2xl border border-indigo-200">
+            <div>
+              <label class="block text-[11px] font-semibold text-indigo-800 mb-1">代理商退傭 (%)</label>
+              <input id="paf-field-commRate" type="number" min="0" max="100" step="0.5"
+                class="w-full px-3 py-1.5 rounded-lg border border-indigo-200 bg-white font-bold text-right tabular-nums outline-none focus:ring-2 focus:ring-indigo-500"
+                oninput="updatePafField('commRate', Math.max(0, Number(this.value) || 0))" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-indigo-800 mb-1">代理商現折 (%)</label>
+              <input id="paf-field-cashRate" type="number" min="0" max="100" step="0.5"
+                class="w-full px-3 py-1.5 rounded-lg border border-indigo-200 bg-white font-bold text-right tabular-nums outline-none focus:ring-2 focus:ring-indigo-500"
+                oninput="updatePafField('cashRate', Math.max(0, Number(this.value) || 0))" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-indigo-800 mb-1">LINE GO 分潤比例 (%)</label>
+              <input id="paf-field-lgShareRate" type="number" min="0" max="100" step="1"
+                class="w-full px-3 py-1.5 rounded-lg border border-indigo-200 bg-white font-bold text-right tabular-nums outline-none focus:ring-2 focus:ring-indigo-500"
+                oninput="updatePafField('lgShareRate', Math.max(0, Number(this.value) || 0))" />
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h4 class="font-bold text-slate-900">委刊項目與內部成本明細（可直接微調）</h4>
+              <button onclick="addPafItemRow()" class="px-2.5 py-1 rounded-lg bg-violet-50 text-violet-700 hover:bg-violet-100 border border-violet-200 font-semibold transition">
+                ＋ 新增項目
+              </button>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-left border-collapse text-xs tabular-nums">
+                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                  <tr>
+                    <th class="py-2 px-2 min-w-[140px]">項目</th>
+                    <th class="py-2 px-2 w-20 text-right">數量</th>
+                    <th class="py-2 px-2 w-24">租期</th>
+                    <th class="py-2 px-2 w-16 text-center">單位</th>
+                    <th class="py-2 px-2 w-24 text-right">單位牌價</th>
+                    <th class="py-2 px-2 text-right">牌價小計</th>
+                    <th class="paf-agency-col hidden py-2 px-2 w-28 text-right bg-indigo-50/70 text-indigo-800">對外製作單價</th>
+                    <th class="paf-agency-col hidden py-2 px-2 text-right bg-indigo-50/70 text-indigo-900">對外製作小計</th>
+                    <th class="py-2 px-2 w-28 text-right bg-amber-50/70 text-amber-800">內部單位成本</th>
+                    <th class="py-2 px-2 text-right bg-amber-50/70 text-amber-900">成本小計</th>
+                    <th class="py-2 px-2 min-w-[170px]">Milestone 走期說明</th>
+                    <th class="py-2 px-2 w-8"></th>
+                  </tr>
+                </thead>
+                <tbody id="paf-items-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-[11px] text-slate-500">收支結算表已直接嵌入 Word 檔；其餘無法自動取得之連結將於檔內以紅字【請補上...】標示。</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="closePafModal()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">關閉</button>
+          <button id="btn-sync-paf-to-main" onclick="applyPafToMainWorkspace(false)" disabled
+            class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition">
+            📋 同步填入主報價表
+          </button>
+          <button id="btn-download-paf-doc" onclick="downloadPafWordDoc()" disabled
+            class="px-5 py-2 text-xs font-semibold rounded-xl bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition">
+            📥 下載 PAF Word 檔 (.doc)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: LOCAL FILE VIEWER -->
+  <div id="modal-file-viewer" onclick="if(event.target === this) closeFileViewer()"
+    class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-[80] hidden items-center justify-center p-3 sm:p-6 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="file-viewer-category" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800 shrink-0">檔案檢視</span>
+          <h3 id="file-viewer-title" class="text-sm font-bold text-slate-900 truncate">檔案預覽</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-file-viewer-zoom" onclick="toggleFileViewerZoom()" class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 transition">
+            🔍 放大原尺寸
+          </button>
+          <a id="btn-file-viewer-newtab" href="#" target="_blank" rel="noopener" class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 transition">
+            ↗ 新分頁開啟
+          </a>
+          <button id="btn-file-viewer-download" onclick="downloadCurrentViewerFile()" class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">
+            ⬇️ 下載檔案
+          </button>
+          <button onclick="closeFileViewer()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none ml-1">&times;</button>
+        </div>
+      </div>
+      <div id="file-viewer-body" class="flex-1 overflow-auto bg-slate-100/90 p-4 flex items-center justify-center min-h-[340px]"></div>
+      <div class="px-5 py-2.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+        <span id="file-viewer-meta">本機瀏覽器檢視模式（不需連結 Google Drive 或任何雲端授權）</span>
+        <button onclick="closeFileViewer()" class="px-4 py-1.5 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GENERIC CONFIRMATION DIALOG -->
+  <div id="modal-confirm-action" onclick="if(event.target === this) closeConfirmActionModal()"
+    class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[70] hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <h3 id="confirm-action-title" class="text-base font-bold text-slate-900">確認操作</h3>
+      <p id="confirm-action-desc" class="text-xs text-slate-600 leading-relaxed"></p>
+      <div class="flex flex-wrap justify-end gap-2 pt-2">
+        <button onclick="closeConfirmActionModal()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">取消</button>
+        <button id="confirm-action-exception-btn" onclick="executeExceptionConfirmAction()" class="hidden px-4 py-2 text-xs font-semibold rounded-xl bg-amber-500 text-white hover:bg-amber-600 shadow-sm">⚡ 例外放行・仍要鎖定</button>
+        <button id="confirm-action-save-btn" onclick="executeSaveThenConfirmAction()" class="hidden px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700">先存檔再繼續</button>
+        <button id="confirm-action-btn" onclick="executeConfirmAction()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700">確認</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/ui.js"></script>
+</body>
+</html>
