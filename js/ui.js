@@ -271,11 +271,13 @@ function applyThemeAVisuals() {
       badge.id = 'wemo-theme-a-icon';
       badge.className = 'w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-amber-300 flex items-center justify-center shadow-md shrink-0';
       badge.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>`;
-      // 若為廣告/租車平台，將原本純文字或舊綠底圓角方塊替換為統一風格小 Icon
-      const existingIcon = titleEl.parentElement.parentElement?.querySelector('.bg-emerald-600.text-white.rounded-xl, .bg-emerald-500.rounded-xl');
-      if (existingIcon && existingIcon.tagName === 'DIV') {
-        existingIcon.replaceWith(badge);
-      } else if (!false) {
+      // 將原本的綠色「W」方塊直接替換為統一風格小 Icon
+      const existingW = Array.from(header.querySelectorAll('div')).find(
+        d => d.children.length === 0 && d.textContent.trim() === 'W'
+      );
+      if (existingW) {
+        existingW.replaceWith(badge);
+      } else {
         titleEl.parentElement.insertBefore(badge, titleEl.parentElement.firstChild);
         titleEl.parentElement.classList.add('flex', 'items-center', 'gap-2.5');
       }
