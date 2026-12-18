@@ -62,23 +62,30 @@ function loadDirectExample(force = false, closeLibAfter = false) {
   const doLoad = () => {
     ctx.state = createBlankState();
     ctx.state.mode = 'short';
-    ctx.state.projectName = '租車_臺北馬拉松活動工作車 (短租範例)';
-    ctx.state.clientName = '範例路跑協會 / 活動公關公司';
-    ctx.state.pickupLocation = '台北市政府前廣場（指定點交）';
+    ctx.state.projectName = '租車_活動工作車短租 (7台範例)';
+    ctx.state.clientName = '範例活動公關公司';
+    ctx.state.pickupLocation = '活動現場指定點交';
     ctx.state.depositPerBike = 2000;
+    ctx.state.mileageKm = 50;
+    ctx.state.costPerKm = 6.8;
+    ctx.state.dispatchPerBike = 400;
     ctx.state.pricingMode = 'manual';
-    ctx.state.targetMargin = 55.0;
-    ctx.state.manualPriceTaxed = 45000;
-    ctx.state.manualPrice = Math.round(45000 / 1.05);
+    ctx.state.targetMargin = 50.0;
+    ctx.state.manualPrice = 10500;
+    ctx.state.manualPriceTaxed = Math.round(10500 * 1.05);
     ctx.state.items.forEach(item => {
-      if (item.id === 'short_bike') { item.qty = 10; item.duration = 3; }
-      if (item.id === 'tow_dispatch') { item.qty = 2; item.duration = 1; }
-      if (item.id === 'onsite_swap_labor') { item.qty = 1; item.duration = 2; }
+      if (item.id === 'short_bike') {
+        item.qty = 7;
+        item.duration = 1;
+        item.listPrice = 1500;
+        item.intProd = 340;
+        item.intLabor = 400;
+      }
     });
     ctx.isDirty = false;
     if (closeLibAfter) closeProjectLibrary();
     renderAll();
-    showToast('已載入活動短租範例（10台工作車 × 3天 ＋ 委外拖車調度 ＋ 駐點換電人力）', 'success');
+    showToast('已載入活動短租範例（7台 × $1,500 = $10,500；成本 50km×$6.8 + $400調度 = $740/台）', 'success');
   };
   guardExampleLoad('活動短租範例', doLoad, force);
 }
@@ -105,6 +112,68 @@ function loadAgencyExample(force = false, closeLibAfter = false) {
     showToast('已載入企業長租範例（15台公務車 × 3個月 ＋ 電池資費 ＋ 貨物架）', 'success');
   };
   guardExampleLoad('企業長租範例', doLoad, force);
+}
+
+
+function updateMileageFormula(field, val) {
+  const n = Math.max(0, Number(val) || 0);
+  ctx.state[field] = n;
+  const km = Number(ctx.state.mileageKm ?? 50);
+  const perKm = Number(ctx.state.costPerKm ?? 6.8);
+  const dispatch = Number(ctx.state.dispatchPerBike ?? 400);
+  const mileageCost = Number((km * perKm).toFixed(2));
+  const bikeItem = ctx.state.items.find(i => i.id === 'short_bike');
+  if (bikeItem) {
+    bikeItem.intProd = mileageCost;
+    bikeItem.intLabor = dispatch;
+    bikeItem.name = `活動短租車輛（含 ${km}km 里程＋調度）`;
+  }
+  markDirty();
+  renderAll({ skipTableRebuild: false });
+}
+
+function renderMileageFormulaBar() {
+  const tbody = document.getElementById('catalog-tbody');
+  if (!tbody) return;
+  const tableWrap = tbody.closest('table')?.parentElement;
+  if (!tableWrap) return;
+  let bar = document.getElementById('rental-mileage-formula-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'rental-mileage-formula-bar';
+    bar.className = 'mb-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200/90 flex flex-wrap items-center justify-between gap-3 text-xs';
+    tableWrap.parentElement.insertBefore(bar, tableWrap);
+  }
+  const km = Number(ctx.state.mileageKm ?? 50);
+  const perKm = Number(ctx.state.costPerKm ?? 6.8);
+  const dispatch = Number(ctx.state.dispatchPerBike ?? 400);
+  const mileageCost = Math.round(km * perKm * 100) / 100;
+  const unitTotal = Math.round((mileageCost + dispatch) * 100) / 100;
+
+  bar.innerHTML = `
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="font-bold text-amber-900">🛵 短租單台成本公式：</span>
+      <label class="inline-flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-amber-200">
+        <span class="text-slate-500">里程</span>
+        <input type="number" min="0" step="5" value="${km}" class="w-14 text-right font-bold text-slate-900 outline-none tabular-nums" onchange="updateMileageFormula('mileageKm', this.value)" />
+        <span class="text-slate-500">km</span>
+      </label>
+      <span class="font-bold text-slate-400">×</span>
+      <label class="inline-flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-amber-200">
+        <span class="text-slate-500">$</span>
+        <input type="number" min="0" step="0.1" value="${perKm}" class="w-14 text-right font-bold text-slate-900 outline-none tabular-nums" onchange="updateMileageFormula('costPerKm', this.value)" />
+        <span class="text-slate-500">/km</span>
+      </label>
+      <span class="font-bold text-slate-400">＋</span>
+      <label class="inline-flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-rose-200">
+        <span class="text-rose-700 font-semibold">調度費 $</span>
+        <input type="number" min="0" step="50" value="${dispatch}" class="w-16 text-right font-bold text-rose-700 outline-none tabular-nums" onchange="updateMileageFormula('dispatchPerBike', this.value)" />
+      </label>
+    </div>
+    <div class="font-extrabold text-amber-950 tabular-nums">
+      ＝ 內部里程 $${fmtUnit(mileageCost)} ＋ 調度 $${fmt(dispatch)} ＝ <span class="text-emerald-700 text-sm">$${fmtUnit(unitTotal)} / 台</span>
+    </div>
+  `;
 }
 
 function updateMeta(field, val) {
@@ -433,7 +502,7 @@ function openSummaryModal() {
   if (objInput) objInput.value = ctx.state.objective ?? '增加WeMo廣告營收';
   if (noteInput) noteInput.value = getDefaultCostNote();
   if (stagePill) stagePill.textContent = ctx.state.stage === 'v2' ? 'V2 確切成本' : 'V1 初估';
-  document.getElementById('summary-agency-options')?.classList.toggle('hidden', ctx.true);
+  document.getElementById('summary-agency-options')?.classList.toggle('hidden', true);
   renderSummaryBonusChips(); regenerateSummaryText();
   const m = document.getElementById('modal-project-summary'); if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
 }
@@ -537,6 +606,7 @@ export function renderAll(options = {}) {
   renderAlerts(calc);
   renderKPICards(calc);
   renderProjectAttachmentsBar();
+  renderMileageFormulaBar();
   if (options.skipTableRebuild) syncCatalogTableInPlace(calc); else renderCatalogTable(calc);
   
   if (state.activeTab === 'external') renderExternalDocument(calc);
@@ -732,7 +802,7 @@ ctx.renderAll = renderAll;
 ctx.updateAiRouteBadge = updateAiRouteBadge;
 
 Object.assign(window, {
-  renderAll,
+  renderAll, updateMileageFormula,
   openCloudSyncModal, closeCloudSyncModal, saveAndTestGasUrl, syncFromGoogleSheet, disconnectGasUrl, copyGasScriptCode, submitTeamPasscode,
   openUpdateGuideModal, closeUpdateGuideModal,
   openProjectLibrary, closeProjectLibrary, renderProjectLibrary,

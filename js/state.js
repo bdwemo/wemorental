@@ -31,7 +31,7 @@ export const DEFAULT_RULES = {
 
 // 預設企業租車價目表（intProd = 🏢 WeMo 內部成本；intLabor = 💸 委外廠商實支）
 export const DEFAULT_CATALOG = [
-  { id: 'short_bike', enabled: true, category: '車輛租賃', name: '活動短租車輛（含滿電整備＋保險）', unitQty: '台', unitTime: '天', listPrice: 650, costType: 'fixed', intProd: 220, intLabor: 0, isOnline: true, isVehicle: true, tiers: [] },
+  { id: 'short_bike', enabled: true, category: '車輛租賃', name: '活動短租車輛（含 50km 里程＋調度）', unitQty: '台', unitTime: '次', listPrice: 1500, costType: 'fixed', intProd: 340, intLabor: 400, isOnline: true, isVehicle: true, tiers: [] },
   { id: 'long_bike', enabled: true, category: '車輛租賃', name: '企業長租公務車（月租方案）', unitQty: '台', unitTime: '月', listPrice: 4500, costType: 'tiered', intProd: 1800, intLabor: 0, isOnline: true, isVehicle: true, tiers: [
     { minQty: 30, price: 1500 }, { minQty: 15, price: 1650 }, { minQty: 1, price: 1800 }
   ] },
@@ -286,6 +286,9 @@ export function createBlankState() {
     clientName: '',
     pickupLocation: '',
     depositPerBike: ctx.appConfig.rules.split.defaultDepositPerBike ?? 2000,
+    mileageKm: 50,
+    costPerKm: 6.8,
+    dispatchPerBike: 400,
     depositCustomTotal: null,
     objective: '拓展 WeMo 企業租車專案營收與品牌合作',
     costNoteV1: '此為初估成本，最終將依還車與廠商發票結算',
