@@ -176,6 +176,74 @@ function renderMileageFormulaBar() {
   `;
 }
 
+
+function navigateToPlatform(targetKey) {
+  const urls = {
+    voucher: 'https://bdwemo.github.io/wemovoucher/',
+    ad: 'https://bdwemo.github.io/wemoadprice/',
+    rental: 'https://bdwemo.github.io/wemorental/',
+  };
+  const base = urls[targetKey];
+  if (!base || targetKey === 'rental') return;
+  const code = (ctx.state?.bundleCode || '').trim();
+  const dest = code ? `${base}?bundle=${encodeURIComponent(code)}` : base;
+  window.location.href = dest;
+}
+
+function renderPlatformSwitcherBar() {
+  if (document.getElementById('wemo-platform-switcher-bar')) return;
+  const header = document.querySelector('header');
+  if (!header) return;
+  const nav = document.createElement('div');
+  nav.id = 'wemo-platform-switcher-bar';
+  nav.className = 'w-full border-b border-slate-200 bg-slate-50/90 no-print';
+  const tabs = [
+    { key: 'voucher', label: '🎫 騎乘票券' },
+    { key: 'ad', label: '🛵 廣告版位' },
+    { key: 'rental', label: '⚡ 企業租車' },
+  ];
+  nav.innerHTML = `
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="inline-flex items-center gap-1 p-0.5 rounded-lg border bg-slate-100 border-slate-200">
+        ${tabs.map(t => `<button type="button" onclick="navigateToPlatform('${t.key}')" class="px-2.5 py-1 rounded-md font-bold transition ${t.key === 'rental' ? 'bg-white text-emerald-700 shadow-xs border border-emerald-200' : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'}">${t.label}</button>`).join('')}
+      </div>
+      <div class="text-[11px] text-slate-500 hidden sm:block">WeMo B2B 業務報價協作平台・填入母專案編號切換可自動帶入關聯</div>
+    </div>
+  `;
+  header.insertBefore(nav, header.firstChild);
+}
+
+function renderBundleCodeField() {
+  const projInput = document.getElementById('meta-project');
+  if (!projInput || !projInput.parentElement) return;
+  let wrap = document.getElementById('meta-bundle-code-wrap');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'meta-bundle-code-wrap';
+    wrap.className = 'sm:col-span-1 lg:col-span-2';
+    wrap.innerHTML = `
+      <label class="block text-[11px] font-semibold text-indigo-700 mb-1">🔗 組合包母專案編號（選填）</label>
+      <input id="meta-bundle-code" type="text" placeholder="例：2026-TM-01（跨平台合併用）"
+        class="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/40 focus:bg-white text-xs font-semibold text-indigo-900 outline-none focus:ring-2 focus:ring-indigo-500"
+        oninput="updateMeta('bundleCode', this.value)" />
+    `;
+    projInput.parentElement.insertAdjacentElement('afterend', wrap);
+  }
+  const el = document.getElementById('meta-bundle-code');
+  if (el && document.activeElement !== el) el.value = ctx.state.bundleCode || '';
+}
+
+function applyUrlBundleParamIfPresent() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const b = (params.get('bundle') || '').trim();
+    if (b && !ctx.state.id && !ctx.state.bundleCode) {
+      ctx.state.bundleCode = b;
+      showToast(`已自動帶入組合包母專案編號：${b}`, 'info');
+    }
+  } catch { /* ignore */ }
+}
+
 function updateMeta(field, val) {
   ctx.state[field] = val;
   markDirty();
@@ -550,6 +618,8 @@ export function renderAll(options = {}) {
   const elStart = document.getElementById('meta-start'); if (elStart) elStart.value = state.startDate || '';
   const elEnd = document.getElementById('meta-end'); if (elEnd) elEnd.value = state.endDate || '';
   updateHeaderStatusBar();
+  renderPlatformSwitcherBar();
+  renderBundleCodeField();
 
   const btnDirect = document.getElementById('btn-mode-direct');
   const btnAgency = document.getElementById('btn-mode-agency');
@@ -802,7 +872,7 @@ ctx.renderAll = renderAll;
 ctx.updateAiRouteBadge = updateAiRouteBadge;
 
 Object.assign(window, {
-  renderAll, updateMileageFormula,
+  renderAll, navigateToPlatform, updateMileageFormula,
   openCloudSyncModal, closeCloudSyncModal, saveAndTestGasUrl, syncFromGoogleSheet, disconnectGasUrl, copyGasScriptCode, submitTeamPasscode,
   openUpdateGuideModal, closeUpdateGuideModal,
   openProjectLibrary, closeProjectLibrary, renderProjectLibrary,
@@ -848,5 +918,6 @@ document.addEventListener('paste', (e) => {
   }
 });
 
+applyUrlBundleParamIfPresent();
 renderAll();
 initCloudStorage();

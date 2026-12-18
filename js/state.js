@@ -2,6 +2,13 @@
 // js/state.js — 企業租車報價協作平台：全域常數、預設價目表、共用狀態 (ctx) 與工具函式
 // =============================================================================
 
+
+export const PLATFORM_LINKS = {
+  voucher: 'https://bdwemo.github.io/wemovoucher/',
+  ad: 'https://bdwemo.github.io/wemoadprice/',
+  rental: 'https://bdwemo.github.io/wemorental/',
+};
+
 export const DEFAULT_GAS_WEBAPP_URL = '';
 export const appId = typeof __app_id !== 'undefined' ? __app_id : 'wemo-rental-quotation';
 
@@ -283,6 +290,7 @@ export function createBlankState() {
     createdAt: null,
     updatedAt: null,
     projectName: '新企業租車專案',
+    bundleCode: '',
     clientName: '',
     pickupLocation: '',
     depositPerBike: ctx.appConfig.rules.split.defaultDepositPerBike ?? 2000,
