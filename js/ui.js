@@ -213,6 +213,76 @@ function renderPlatformSwitcherBar() {
   header.insertBefore(nav, header.firstChild);
 }
 
+
+function applyThemeAVisuals() {
+  if (!document.getElementById('wemo-theme-a-style')) {
+    const st = document.createElement('style');
+    st.id = 'wemo-theme-a-style';
+    st.textContent = `
+  header {
+    background: linear-gradient(180deg, #0f172a 0%, #111827 100%) !important;
+    border-bottom: 1px solid #1e293b !important;
+    color: #f8fafc !important;
+  }
+  header h1, header #header-project-title, header .text-slate-900 { color: #f8fafc !important; }
+  header .text-slate-700, header .text-slate-600 { color: #cbd5e1 !important; }
+  header .text-slate-500, header .text-slate-400 { color: #94a3b8 !important; }
+  header button.bg-white, header a.bg-white, header .bg-slate-100:not(#wemo-platform-switcher-bar *) {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+  }
+  header button.bg-white:hover, header a.bg-white:hover, header .bg-slate-100:not(#wemo-platform-switcher-bar *):hover {
+    background-color: #334155 !important;
+    color: #ffffff !important;
+  }
+  header #btn-mode-direct.bg-white, header #btn-mode-agency.bg-white {
+    background-color: #10b981 !important;
+    border-color: #10b981 !important;
+    color: #022c22 !important;
+  }
+`;
+    document.head.appendChild(st);
+  }
+  // 確保三個平台的切換列統一為方案 A 深邃暗色風格
+  const nav = document.getElementById('wemo-platform-switcher-bar');
+  if (nav) {
+    nav.className = 'w-full border-b border-slate-800 bg-slate-950/95 no-print';
+    const tabs = [
+      { key: 'voucher', label: '🎫 騎乘票券' },
+      { key: 'ad', label: '🛵 廣告版位' },
+      { key: 'rental', label: '⚡ 企業租車' },
+    ];
+    nav.innerHTML = `
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="inline-flex items-center gap-1 p-0.5 rounded-lg border bg-slate-900 border-slate-700/80">
+          ${tabs.map(t => `<button type="button" onclick="navigateToPlatform('${t.key}')" class="px-2.5 py-1 rounded-md font-bold transition ${t.key === 'rental' ? 'bg-emerald-500 text-slate-950 shadow-xs' : 'text-slate-300 hover:text-white hover:bg-slate-800'}">${t.label}</button>`).join('')}
+        </div>
+        <div class="text-[11px] text-slate-400 hidden sm:block">WeMo B2B 業務報價協作平台・填入母專案編號切換可自動帶入關聯</div>
+      </div>
+    `;
+  }
+  // 在標題旁補上方案 A 專屬小 Icon（若尚未插入）
+  if (!document.getElementById('wemo-theme-a-icon')) {
+    const header = document.querySelector('header');
+    const titleEl = header?.querySelector('h1, #header-project-title');
+    if (titleEl && titleEl.parentElement) {
+      const badge = document.createElement('div');
+      badge.id = 'wemo-theme-a-icon';
+      badge.className = 'w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-amber-300 flex items-center justify-center shadow-md shrink-0';
+      badge.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>`;
+      // 若為廣告/租車平台，將原本純文字或舊綠底圓角方塊替換為統一風格小 Icon
+      const existingIcon = titleEl.parentElement.parentElement?.querySelector('.bg-emerald-600.text-white.rounded-xl, .bg-emerald-500.rounded-xl');
+      if (existingIcon && existingIcon.tagName === 'DIV') {
+        existingIcon.replaceWith(badge);
+      } else if (!false) {
+        titleEl.parentElement.insertBefore(badge, titleEl.parentElement.firstChild);
+        titleEl.parentElement.classList.add('flex', 'items-center', 'gap-2.5');
+      }
+    }
+  }
+}
+
 function renderBundleCodeField() {
   const projInput = document.getElementById('meta-project');
   if (!projInput || !projInput.parentElement) return;
@@ -619,6 +689,7 @@ export function renderAll(options = {}) {
   const elEnd = document.getElementById('meta-end'); if (elEnd) elEnd.value = state.endDate || '';
   updateHeaderStatusBar();
   renderPlatformSwitcherBar();
+  applyThemeAVisuals();
   renderBundleCodeField();
 
   const btnDirect = document.getElementById('btn-mode-direct');
